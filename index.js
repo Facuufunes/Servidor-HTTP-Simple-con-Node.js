@@ -1,49 +1,110 @@
-const http = require('http');
-const url = require('url');
+import http from 'http';
+import url from 'url';
+import data from './pelis.json' with { type: 'json' };
+import fs from 'fs';
 
-// Cambiar esta función por la lectura del archivo de frutas con fs
-function leerFrutas() { 
-  const frutasData = [
-    { id: 1, nombre: 'manzana', color: 'rojo' },
-    { id: 2, nombre: 'banana', color: 'amarillo' },
-    { id: 3, nombre: 'naranja', color: 'naranja' },
-    { id: 4, nombre: 'uva', color: 'morado' },
-    { id: 5, nombre: 'fresa', color: 'rojo' },
-    { id: 6, nombre: 'manzana verde', color: 'verde' }
-  ];
-  console.log("Simulando lectura de frutas...");
-  return frutasData;
+
+// Cambiar esta función por la lectura del archivo de pelis con fs
+function leerPelis() {
+  const contenido = fs.readFileSync('./pelis.json', 'utf-8');
+  return JSON.parse(contenido);
 }
-
-// Crear el servidor HTTP
-const servidor = http.createServer((req, res) => {
-  // Configurar el header de respuesta como JSON
-  res.setHeader('Content-Type', 'application/json');
-  
-  // Obtener la ruta de la URL
+// Crear servidor HTTP
+const server = http.createServer((req, res) => {
   const path = url.parse(req.url).pathname;
-  
-  // TODO: Implementar el manejo de las siguientes rutas:
-  // 1. '/' - Mensaje de bienvenida
-  // 2. '/frutas/all' - Devolver todas las frutas
-  // 3. '/frutas/id/123' - Devolver una fruta por su ID
-  // 4. '/frutas/nombre/manzana' - Buscar frutas por nombre (parcial)
-  // 5. '/frutas/existe/manzana' - Verificar si existe una fruta
-  // 6. Cualquier otra ruta - Error 404
-  
-  // Por ahora, devolvemos un 404 para todas las rutas
-  res.statusCode = 404;
-  res.end(JSON.stringify({ error: 'Ruta no encontrada' }));
+  const pelis = leerPelis();
+
+  switch (true) {
+    // Bienvenida
+    case path === '/':
+      res.writeHead(200, {
+        'Content-Type': 'text/plain; charset=utf-8'
+      });
+      res.end('Bienvenido al servidor de pelis.');
+      break;
+
+    // Todas las películas
+    case path === '/pelis/all':
+      res.writeHead(200, {
+        'Content-Type': 'application/json'
+      });
+      res.end(JSON.stringify(pelis));
+      break;
+
+    // Buscar película por ID
+    case /^\/pelis\/id\/\d+$/.test(path): {
+      const id = parseInt(path.split('/')[3]);
+
+      const peli = pelis.find(p => p.id === id);
+
+      if (peli) {
+        res.writeHead(200, {
+          'Content-Type': 'application/json'
+        });
+        res.end(JSON.stringify(peli));
+      } else {
+        res.writeHead(404, {
+          'Content-Type': 'application/json'
+        });
+        res.end(JSON.stringify({
+          status: 404,
+          message: 'Peli no encontrada'
+        }));
+      }
+      break;
+    }
+
+    // Buscar por nombre
+    case /^\/pelis\/nombre\/.+$/.test(path): {
+      const nombre = decodeURIComponent(path.split('/')[3]).toLowerCase();
+
+      const resultado = pelis.filter(p =>
+        p.nombre.toLowerCase().includes(nombre)
+      );
+
+      res.writeHead(200, {
+        'Content-Type': 'application/json'
+      });
+      res.end(JSON.stringify(resultado));
+      break;
+    }
+
+    // Verificar existencia
+    case /^\/pelis\/existe\/.+$/.test(path): {
+      const nombre = decodeURIComponent(path.split('/')[3]).toLowerCase();
+
+      const existe = pelis.some(
+        p => p.nombre.toLowerCase() === nombre
+      );
+
+      res.writeHead(200, {
+        'Content-Type': 'application/json'
+      });
+      res.end(JSON.stringify({ existe }));
+      break;
+    }
+
+    // Ruta inexistente
+    default:
+      res.writeHead(404, {
+        'Content-Type': 'application/json'
+      });
+      res.end(JSON.stringify({
+        status: 404,
+        message: 'Ruta inexistente'
+      }));
+  }
 });
 
-// Iniciar el servidor
+// Iniciar servidor
 const PUERTO = 3000;
-servidor.listen(PUERTO, () => {
+
+server.listen(PUERTO, () => {
   console.log(`Servidor corriendo en http://localhost:${PUERTO}/`);
-  console.log(`Rutas disponibles:`);
-  console.log(`- http://localhost:${PUERTO}/`);
-  console.log(`- http://localhost:${PUERTO}/frutas/all`);
-  console.log(`- http://localhost:${PUERTO}/frutas/id/:id`);
-  console.log(`- http://localhost:${PUERTO}/frutas/nombre/:nombre`);
-  console.log(`- http://localhost:${PUERTO}/frutas/existe/:nombre`);
+  console.log('Rutas disponibles:');
+  console.log(`http://localhost:${PUERTO}/`);
+  console.log(`http://localhost:${PUERTO}/pelis/all`);
+  console.log(`http://localhost:${PUERTO}/pelis/id/1`);
+  console.log(`http://localhost:${PUERTO}/pelis/nombre/Titanic`);
+  console.log(`http://localhost:${PUERTO}/pelis/existe/El%20Padrino`);
 });

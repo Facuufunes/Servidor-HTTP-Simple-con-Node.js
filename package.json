@@ -1,10 +1,12 @@
 {
   "name": "http-routing-practice",
   "version": "1.0.0",
+  "type": "module",
   "description": "Práctica simple de servidor HTTP con Node.js",
   "private": true,
   "scripts": {
     "start": "node index.js",
+    "dev": "node index.js",
     "test": "node test.js"
   },
   "keywords": [
